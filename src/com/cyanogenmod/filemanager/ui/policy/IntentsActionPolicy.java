@@ -750,9 +750,7 @@ public final class IntentsActionPolicy extends ActionsPolicy {
         // Try to resolve media data or return a file uri
         final File file = new File(fso.getFullPath());
         Uri uri = MediaHelper.fileToContentUri(ctx, file);
-        //if media type is audio, providing file uri instead of content uri
-        if (uri == null || MimeTypeHelper.getCategoryFromExt(
-                ctx,FileHelper.getExtension(fso)) == MimeTypeCategory.AUDIO) {
+        if (uri == null) {
             uri = Uri.fromFile(file);
         }
         return uri;
