@@ -145,6 +145,14 @@ public final class IntentsActionPolicy extends ActionsPolicy {
                         Log.e(TAG, "Drm License expared! can not proceed ahead");
                         return;
                     }
+                    if (!TextUtils.isEmpty(mime)) {
+                        if (mime.startsWith("image/")
+                                || mime.startsWith("video/")) {
+                            intent.setPackage("com.android.gallery3d");
+                        } else if (mime.startsWith("audio/")) {
+                            intent.setPackage("com.android.music");
+                        }
+                    }
                 } finally {
                     drmClient.release();
                 }
