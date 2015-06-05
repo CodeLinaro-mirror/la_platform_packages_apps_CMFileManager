@@ -208,7 +208,7 @@ public final class IntentsActionPolicy extends ActionsPolicy {
                                 || mime.startsWith("video/")) {
                             intent.setPackage("com.android.gallery3d");
                         } else if (mime.startsWith("audio/")) {
-                            intent.setPackage("com.android.music");
+                            intent.setClassName("com.android.music", "com.android.music.AudioPreview");
                         }
                     }
                 } finally {
