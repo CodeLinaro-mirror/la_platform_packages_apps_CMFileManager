@@ -197,16 +197,20 @@ public final class FileHelper {
                                  R.string.size_gigabytes
                                 };
 
-        long aux = size;
+        double aux = size;
         int cc = magnitude.length;
         for (int i = 0; i < cc; i++) {
-            long s = aux / 1024;
             if (aux < 1024) {
-                return Long.toString(aux) + " " + res.getString(magnitude[i]); //$NON-NLS-1$
+                double cleanSize = Math.round(aux * 100);
+                return Double.toString(cleanSize / 100) +
+                        " " + res.getString(magnitude[i]); //$NON-NLS-1$
+            } else {
+                aux = aux / 1024;
             }
-            aux = s;
         }
-        return Long.toString(aux) + " " + res.getString(magnitude[cc - 1]); //$NON-NLS-1$
+        double cleanSize = Math.round(aux * 100);
+        return Double.toString(cleanSize / 100) +
+                " " + res.getString(magnitude[cc - 1]); //$NON-NLS-1$
     }
 
     /**
@@ -1156,6 +1160,13 @@ public final class FileHelper {
         } catch (Throwable e) {
             Log.e(TAG,
                     String.format(TAG, "Failed to copy from %s to %d", src, dst), e); //$NON-NLS-1$
+
+            try {
+                // delete the destination file if it exists since the operation failed
+                if (dst.exists()) {
+                    dst.delete();
+                }
+            } catch (Throwable t) {/**NON BLOCK**/}
 
             // Check if this error is an out of space exception and throw that specifically.
             // ENOSPC -> Error No Space
