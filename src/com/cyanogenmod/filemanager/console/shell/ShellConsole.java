@@ -46,6 +46,7 @@ import com.cyanogenmod.filemanager.model.Identity;
 import com.cyanogenmod.filemanager.util.CommandHelper;
 import com.cyanogenmod.filemanager.util.FileHelper;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -56,8 +57,6 @@ import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * An implementation of a {@link Console} based in the execution of shell commands.<br/>
@@ -118,15 +117,122 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
     /**
      * @hide
      */
-    StringBuffer mSbIn = null;
+    ByteArrayOutputStream mSbIn = null;
     /**
      * @hide
      */
-    StringBuffer mSbErr = null;
+    ByteArrayOutputStream mSbErr = null;
 
     private final SecureRandom mRandom;
-    private String mStartControlPattern;
-    private String mEndControlPattern;
+
+    private ControlPatternInfo mControlPattern = new ControlPatternInfo();
+    private static class ControlPatternInfo {
+        String mStartId1, mStartId2;
+        String mEndId1, mEndId2;
+        byte[] mStartControlBytes;
+        int mEndControlLength;
+
+        public void setNewPattern(String s1, String s2, String e1, String e2) {
+            mStartId1 = s1;
+            mStartId2 = s2;
+            mEndId1 = e1;
+            mEndId2 = e2;
+            mStartControlBytes = (mStartId1 + "0" + mStartId2).getBytes();
+            mEndControlLength = mEndId1.length() + mEndId2.length() + 3; // leave 3 for exit code;
+        }
+
+        public byte[] getStartControlPatternBytes() {
+            return mStartControlBytes;
+        }
+
+        public int getEndControlPatternLength() {
+            return mEndControlLength;
+        }
+
+        public int[] getEndControlMatch(byte[] bytes) {
+            return getEndControlMatch(bytes, false);
+        }
+
+        /**
+         * Find end control pattern indices
+         * @param bytes byte array to check against
+         * @param getExitIndices if true, this method will return the indices of the values
+         *                       in between the end control pattern (e.g. exit code), otherwise
+         *                       it will return the start and end indices of the whole end pattern
+         * @return if {@code getExitIndices} is false, See {@link #findControlPattern(byte[], byte[])}
+         *         otherwise it will return values as described in {@code getExitIndices}
+         */
+        public int[] getEndControlMatch(byte[] bytes, boolean getExitIndices) {
+            // in the end control pattern, we check for endId1, 1-3 chars for exit code, endId2
+            int start, end;
+
+            final int[] end1PatternResult = findControlPattern(bytes, mEndId1.getBytes());
+            if (end1PatternResult != null) {
+                start = end1PatternResult[0];
+
+                final int[] end2PatternResult = findControlPattern(bytes, mEndId2.getBytes());
+                if (end2PatternResult != null) {
+                    if (getExitIndices) {
+                        return new int[]{end1PatternResult[1], end2PatternResult[0]};
+                    }
+
+                    end = end2PatternResult[1];
+                    return new int[]{start, end};
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Find the start control pattern indices
+         * @param bytes to check against
+         * @return See {@link #findControlPattern(byte[], byte[])}
+         */
+        public int[] getStartControlMatch(byte[] bytes) {
+            return findControlPattern(bytes, getStartControlPatternBytes());
+        }
+
+        /**
+         * Checks whether {@code controlBytes} exists inside of {@code bytes} and returns the start
+         * and end indices if it does. Returns null otherwise.
+         *
+         * @param bytes where to look for the pattern
+         * @param controlBytes the pattern to search for
+         * @return if {@code controlBytes} was found inside of {@code bytes} then this method will
+         * return an int[] array of length 2:
+         * <ul>
+         * <li>[0] the starting index of the control pattern
+         * <li>[1] the ending index of the control pattern + 1 (like {{@link java.lang.String#substring(int, int)})
+         * </ul>
+         */
+        private int[] findControlPattern(byte[] bytes, byte[] controlBytes) {
+            if (bytes.length >= controlBytes.length) {
+                for (int i = 0; i < bytes.length; i++) {
+                    boolean foundControlBytePattern = true;
+                    int patternEnd = -1;
+                    if (bytes[i] == controlBytes[0]) {
+                        int start = i;
+                        for (int j = start; j < controlBytes.length + start; j++) {
+                            if (j > bytes.length - 1) {
+                                foundControlBytePattern = false;
+                                break;
+                            }
+                            if (bytes[j] != controlBytes[j - start]) {
+                                foundControlBytePattern = false;
+                                break;
+                            } else {
+                                patternEnd = j;
+                            }
+                        }
+                        if (foundControlBytePattern) {
+                            return new int[]{start, patternEnd+1};
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+    }
 
     /**
      * @hide
@@ -151,8 +257,8 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
         this.mBufferSize = DEFAULT_BUFFER;
 
         //Restart the buffers
-        this.mSbIn = new StringBuffer();
-        this.mSbErr = new StringBuffer();
+        this.mSbIn = new ByteArrayOutputStream();
+        this.mSbErr = new ByteArrayOutputStream();
 
         //Generate an aleatory secure random generator
         try {
@@ -472,12 +578,13 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
 
             //Saves the active command reference
             this.mActiveCommand = program;
+            final boolean async = program instanceof AsyncResultProgram;
 
             //Reset the buffers
             this.mStarted = false;
             this.mCancelled = false;
-            this.mSbIn = new StringBuffer();
-            this.mSbErr = new StringBuffer();
+            this.mSbIn = new ByteArrayOutputStream();
+            this.mSbErr = new ByteArrayOutputStream();
 
             //Random start/end identifiers
             String startId1 =
@@ -505,7 +612,7 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
 
             //Is asynchronous program? Then set asynchronous
             program.setProgramListener(this);
-            if (program instanceof AsyncResultProgram) {
+            if (async) {
                 ((AsyncResultProgram)program).setOnCancelListener(this);
                 ((AsyncResultProgram)program).setOnEndListener(this);
             }
@@ -518,9 +625,8 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
                 boolean hasEndControl = (!(program instanceof AsyncResultProgram) ||
                                            (program instanceof AsyncResultProgram &&
                                             ((AsyncResultProgram)program).isExpectEnd()));
+                mControlPattern.setNewPattern(startId1, startId2, endId1, endId2);
 
-                this.mStartControlPattern = startId1 + "\\d{1,3}" + startId2; //$NON-NLS-1$
-                this.mEndControlPattern = endId1 + "\\d{1,3}" + endId2; //$NON-NLS-1$
                 String startCmd =
                         Command.getStartCodeCommandInfo(
                                 FileManagerApplication.getInstance().getResources());
@@ -582,15 +688,15 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
             }
 
             //End partial results?
-            if (program instanceof AsyncResultProgram) {
+            if (async) {
                 synchronized (this.mPartialSync) {
                     ((AsyncResultProgram)program).onRequestEndParsePartialResult(this.mCancelled);
                 }
             }
 
             //Retrieve exit code
-            int exitCode = getExitCode(this.mSbIn);
-            if (program instanceof AsyncResultProgram) {
+            int exitCode = getExitCode(this.mSbIn, async);
+            if (async) {
                 synchronized (this.mPartialSync) {
                     ((AsyncResultProgram)program).onRequestExitCode(exitCode);
                 }
@@ -674,7 +780,7 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
             public void run() {
                 final ShellConsole shell = ShellConsole.this;
                 int read = 0;
-                StringBuffer sb = null;
+                ByteArrayOutputStream sb = null;
                 try {
                     while (shell.mActive) {
                         //Read only one byte with active wait
@@ -688,27 +794,30 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
                                 shell.mActiveCommand != null &&
                                 shell.mActiveCommand instanceof AsyncResultProgram;
                         if (!async || sb == null) {
-                            sb = new StringBuffer();
+                            sb = new ByteArrayOutputStream();
                         }
 
                         if (!shell.mCancelled) {
-                            shell.mSbIn.append((char)r);
+                            shell.mSbIn.write(r);
                             if (!shell.mStarted) {
                                 shell.mStarted = isCommandStarted(shell.mSbIn);
                                 if (shell.mStarted) {
-                                    sb = new StringBuffer(shell.mSbIn.toString());
+                                    byte[] bytes = shell.mSbIn.toByteArray();
+                                    sb = new ByteArrayOutputStream();
+                                    sb.write(bytes, 0, bytes.length);
                                     if (async) {
                                         synchronized (shell.mPartialSync) {
                                             ((AsyncResultProgram)
                                                     shell.mActiveCommand).
-                                                        onRequestStartParsePartialResult();
+                                                    onRequestStartParsePartialResult();
                                         }
                                     }
                                 } else {
-                                    sb.append(shell.mSbIn.toString());
+                                    byte[] data = shell.mSbIn.toByteArray();
+                                    sb.write(data, 0, data.length);
                                 }
                             } else {
-                                sb.append((char)r);
+                                sb.write(r);
                             }
 
                             // New data received
@@ -722,13 +831,13 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
                                 AsyncResultProgram program =
                                         ((AsyncResultProgram)shell.mActiveCommand);
                                 String partial = sb.toString();
-                                int cc = shell.mEndControlPattern.length();
-                                if (partial.length() >= cc) {
-                                    program.onRequestParsePartialResult(partial);
+                                if (partial.length() >= shell.mControlPattern
+                                        .getEndControlPatternLength()) {
+                                    program.onRequestParsePartialResult(sb.toByteArray());
                                     shell.toStdIn(partial);
 
                                     // Reset the temp buffer
-                                    sb = new StringBuffer();
+                                    sb = new ByteArrayOutputStream();
                                 }
                             }
 
@@ -740,7 +849,7 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
                                             ((AsyncResultProgram)shell.mActiveCommand);
                                     String partial = sb.toString();
                                     if (program != null) {
-                                        program.onRequestParsePartialResult(partial);
+                                        program.onRequestParsePartialResult(sb.toByteArray());
                                     }
                                     shell.toStdIn(partial);
                                 }
@@ -773,11 +882,13 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
                             if (shell.mCancelled) continue;
 
                             final String s = new String(data, 0, read);
-                            shell.mSbIn.append(s);
+                            shell.mSbIn.write(data, 0, read);
                             if (!shell.mStarted) {
                                 shell.mStarted = isCommandStarted(shell.mSbIn);
                                 if (shell.mStarted) {
-                                    sb = new StringBuffer(shell.mSbIn.toString());
+                                    byte[] bytes = shell.mSbIn.toByteArray();
+                                    sb = new ByteArrayOutputStream();
+                                    sb.write(bytes, 0, bytes.length);
                                     if (async) {
                                         synchronized (shell.mPartialSync) {
                                             AsyncResultProgram p =
@@ -788,10 +899,11 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
                                         }
                                     }
                                 } else {
-                                    sb.append(shell.mSbIn.toString());
+                                    byte[] bytes = shell.mSbIn.toByteArray();
+                                    sb.write(bytes, 0, bytes.length);
                                 }
                             } else {
-                                sb.append(s);
+                                sb.write(data, 0, read);
                             }
 
                             // New data received
@@ -804,15 +916,15 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
                             if (async) {
                                 AsyncResultProgram program = ((AsyncResultProgram)shell.mActiveCommand);
                                 String partial = sb.toString();
-                                int cc = shell.mEndControlPattern.length();
-                                if (partial.length() >= cc) {
+                                if (partial.length() >=  shell.mControlPattern
+                                        .getEndControlPatternLength()) {
                                     if (program != null) {
-                                        program.onRequestParsePartialResult(partial);
+                                        program.onRequestParsePartialResult(sb.toByteArray());
                                     }
                                     shell.toStdIn(partial);
 
                                     // Reset the temp buffer
-                                    sb = new StringBuffer();
+                                    sb = new ByteArrayOutputStream();
                                 }
                             }
 
@@ -824,7 +936,7 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
                                             ((AsyncResultProgram)shell.mActiveCommand);
                                     String partial = sb.toString();
                                     if (program != null) {
-                                        program.onRequestParsePartialResult(partial);
+                                        program.onRequestParsePartialResult(sb.toByteArray());
                                     }
                                     shell.toStdIn(partial);
                                 }
@@ -910,10 +1022,10 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
                                 shell.mActiveCommand != null &&
                                 shell.mActiveCommand instanceof AsyncResultProgram;
 
-                        StringBuffer sb = new StringBuffer();
+                        ByteArrayOutputStream sb = new ByteArrayOutputStream();
                         if (!shell.mCancelled) {
-                            shell.mSbErr.append((char)r);
-                            sb.append((char)r);
+                            shell.mSbErr.write(r);
+                            sb.write(r);
 
                             //Notify asynchronous partial data
                             if (shell.mStarted && async) {
@@ -946,8 +1058,8 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
 
                             // Add to stderr
                             String s = new String(data, 0, read);
-                            shell.mSbErr.append(s);
-                            sb.append(s);
+                            shell.mSbErr.write(data, 0, read);
+                            sb.write(data, 0, read);
 
                             //Notify asynchronous partial data
                             if (async) {
@@ -1091,12 +1203,13 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
      * @return boolean If the command has started
      * @hide
      */
-    boolean isCommandStarted(StringBuffer stdin) {
+    boolean isCommandStarted(ByteArrayOutputStream stdin) {
         if (stdin == null) return false;
-        Pattern pattern = Pattern.compile(this.mStartControlPattern);
-        Matcher matcher = pattern.matcher(stdin.toString());
-        if (matcher.find()) {
-            stdin.replace(0, matcher.end(), ""); //$NON-NLS-1$
+        byte[] data = stdin.toByteArray();
+        final int[] match = mControlPattern.getStartControlMatch(data);
+        if (match != null) {
+            stdin.reset();
+            stdin.write(data, match[1], data.length - match[1]);
             return true;
         }
         return false;
@@ -1110,16 +1223,20 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
      * @return boolean If the command has finished
      * @hide
      */
-    boolean isCommandFinished(StringBuffer stdin, StringBuffer partial) {
-        Pattern pattern = Pattern.compile(this.mEndControlPattern);
+    boolean isCommandFinished(ByteArrayOutputStream stdin, ByteArrayOutputStream partial) {
         if (stdin == null) return false;
-        Matcher matcher = pattern.matcher(stdin.toString());
-        boolean ret = matcher.find();
+
+        int[] match = mControlPattern.getEndControlMatch(stdin.toByteArray());
+        boolean ret = match != null;
         // Remove partial
         if (ret && partial != null) {
-            matcher = pattern.matcher(partial.toString());
-            if (matcher.find()) {
-                partial.replace(matcher.start(), matcher.end(), ""); //$NON-NLS-1$
+
+            byte[] bytes = partial.toByteArray();
+            match = mControlPattern.getEndControlMatch(bytes);
+
+            if (match != null) {
+                partial.reset();
+                partial.write(bytes, 0, match[0]);
             }
         }
         return ret;
@@ -1141,24 +1258,24 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
      * @param stdin The standard in buffer
      * @return int The exit code of the last executed command
      */
-    private int getExitCode(StringBuffer stdin) {
+    private int getExitCode(ByteArrayOutputStream stdin, boolean async) {
         // If process was cancelled, don't expect a exit code.
         // Returns always 143 code
         if (this.mCancelled) {
             return 143;
         }
 
-        // Parse the stdin seeking exit code pattern
-        String txt = stdin.toString();
-        Pattern pattern = Pattern.compile(this.mEndControlPattern);
-        Matcher matcher = pattern.matcher(txt);
-        if (matcher.find()) {
-            this.mSbIn = new StringBuffer(txt.substring(0, matcher.start()));
-            String exitTxt = matcher.group();
-            return Integer.parseInt(
-                    exitTxt.substring(
-                            exitTxt.indexOf("#/") + 2,  //$NON-NLS-1$
-                            exitTxt.indexOf("/#", 2))); //$NON-NLS-1$
+        byte[] bytes = stdin.toByteArray();
+        int[] match = mControlPattern.getEndControlMatch(bytes);
+
+        if (match != null) {
+            if (!async) {
+                mSbIn.reset();
+                mSbIn.write(bytes, 0, match[0]);
+            }
+            // find the indices of the exit code and extract it
+            match = mControlPattern.getEndControlMatch(bytes, true);
+            return Integer.parseInt(new String(bytes, match[0], match[1] - match[0]));
         }
         return 255;
     }
@@ -1170,10 +1287,13 @@ public abstract class ShellConsole extends Console implements Program.ProgramLis
      * @param sb The buffer to trim
      * @hide
      */
-    @SuppressWarnings("static-method") void trimBuffer(StringBuffer sb) {
-        final int bufferSize = 200;
-        if (sb.length() > bufferSize) {
-            sb.delete(0, sb.length() - bufferSize);
+    @SuppressWarnings("static-method") void trimBuffer(ByteArrayOutputStream sb) {
+        final int bufferSize =  mControlPattern
+                .getEndControlPatternLength();
+        if (sb.size() > bufferSize) {
+            byte[] data = sb.toByteArray();
+            sb.reset();
+            sb.write(data, data.length - bufferSize, bufferSize);
         }
     }
 
