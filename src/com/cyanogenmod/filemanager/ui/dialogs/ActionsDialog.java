@@ -320,7 +320,7 @@ public class ActionsDialog implements OnItemClickListener, OnItemLongClickListen
                                 Toast.makeText(this.mContext,
                                         R.string.no_permission_for_drm,
                                         Toast.LENGTH_SHORT).show();
-                                break;
+                                return;
                             }
                         }
                     }
@@ -475,13 +475,7 @@ public class ActionsDialog implements OnItemClickListener, OnItemLongClickListen
             // DRM License information
             case R.id.mnu_actions_drm_license_info:
                 String path = this.mFso.getFullPath();
-                path = path.replace("/storage/emulated/0",
-                        "/storage/emulated/legacy");
-                Intent intent = new Intent(
-                        "android.drmservice.intent.action.SHOW_PROPERTIES");
-                intent.putExtra("DRM_FILE_PATH", path);
-                intent.putExtra("DRM_TYPE", "OMAV1");
-                this.mContext.sendBroadcast(intent);
+                OmaDrmHelper.showDrmInfo(mContext, path);
                 break;
 
             default:
