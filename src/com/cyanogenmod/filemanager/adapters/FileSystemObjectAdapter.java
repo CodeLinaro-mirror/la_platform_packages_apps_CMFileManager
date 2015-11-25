@@ -180,7 +180,7 @@ public class FileSystemObjectAdapter
         this.mData = null;
         if (mIconHolder != null) {
             mIconHolder.cleanup();
-            mIconHolder = null;
+            //mIconHolder = null;
         }
         this.mSelectedItems.clear();
     }
