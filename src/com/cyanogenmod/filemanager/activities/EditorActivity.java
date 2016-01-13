@@ -494,6 +494,16 @@ public class EditorActivity extends Activity implements TextWatcher {
         }
     }
 
+    private Console mSrcConsole;
+
+    private Console mDstConsole;
+
+    public static File mSrc;
+
+    public static File mDes;
+
+    static boolean isSecWrite;
+    static String source, dest;
     /**
      * @hide
      */
@@ -661,6 +671,12 @@ public class EditorActivity extends Activity implements TextWatcher {
      */
     @Override
     protected void onDestroy() {
+        if (mSrcConsole != null) {
+            mSrcConsole.onCancel();
+        }
+        if (mDstConsole != null) {
+            mDstConsole.onCancel();
+        }
         if (DEBUG) {
             Log.d(TAG, "EditorActivity.onDestroy"); //$NON-NLS-1$
         }
@@ -1359,6 +1375,7 @@ public class EditorActivity extends Activity implements TextWatcher {
     }
 
     private void checkAndWrite() {
+        final Context ctx = EditorActivity.this;
         // Check that we have write access
         try {
             FileHelper.ensureWriteAccess(
@@ -1368,7 +1385,22 @@ public class EditorActivity extends Activity implements TextWatcher {
 
             // Write the file
             ensureSyncWrite();
-
+            isSecWrite = false;
+            if ((this.mDes != null) && (this.mSrc.getAbsolutePath().equals(this.mFso.getFullPath())) ) {
+                source = this.mSrc.getAbsolutePath() +
+                        (this.mSrc.isDirectory() ? File.separator : "");
+                dest = this.mDes.getAbsolutePath() +
+                        (this.mDes.isDirectory() ? File.separator : "");
+                // Need to derive the console for the source
+                mSrcConsole = CommandHelper.ensureConsoleForFile(this, null, source);
+                // Need to derive the console for the destination
+                mDstConsole = CommandHelper.ensureConsoleForFile(this, null, dest); 
+                CommandHelper.copy(
+                            this,
+                            source,
+                            mDes.getAbsolutePath(),
+                            mSrcConsole);
+            }
         } catch (Exception ex) {
             ExceptionUtil.translateException(
                     this, ex, false, true, new OnRelaunchCommandResult() {
@@ -1376,6 +1408,16 @@ public class EditorActivity extends Activity implements TextWatcher {
                 public void onSuccess() {
                     // Write the file
                     ensureSyncWrite();
+                    if (isSecWrite)
+                        try {
+                            CommandHelper.copy(
+                                ctx,
+                                source,
+                                mDes.getAbsolutePath(),
+                                mSrcConsole);
+                        } catch (Exception ex) {
+                            Log.d(TAG, "secure file saved err: " + ex);
+                        }
                 }
 
                 @Override

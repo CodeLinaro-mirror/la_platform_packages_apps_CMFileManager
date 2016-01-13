@@ -19,6 +19,7 @@ package com.cyanogenmod.filemanager.providers.secure;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import com.cyanogenmod.filemanager.activities.EditorActivity;
 import com.cyanogenmod.filemanager.model.FileSystemObject;
 import com.cyanogenmod.filemanager.ui.policy.CopyMoveActionPolicy;
 import com.cyanogenmod.filemanager.ui.policy.CopyMoveActionPolicy.LinkedResource;
@@ -88,7 +89,10 @@ public class SecureChoiceClickListener implements DialogInterface.OnClickListene
             hiddenCacheDirectory.mkdirs();
         }
         final File tmpFso = new File(hiddenCacheDirectory, mFso.getName());
-        selection.add(new LinkedResource(new File(mFso.getFullPath()), tmpFso));
+        final File secFso = new File(mFso.getFullPath());
+        EditorActivity.mSrc = tmpFso;
+        EditorActivity.mDes = secFso;
+        selection.add(new LinkedResource(secFso, tmpFso));
         CopyMoveActionPolicy.copyFileSystemObjects(mContext, selection,
                 new SecureChoiceSelectionListener(tmpFso),
                 new SecureChoiceRefreshListener(tmpFso, mListener));
