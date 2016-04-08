@@ -143,6 +143,26 @@ public class PickerActivity extends Activity
      */
     @Override
     protected void onCreate(Bundle state) {
+        if (RequestPermissionsActivity.startPermissionActivity(this)) {
+            finish();
+        }
+        if (DEBUG) {
+            Log.d(TAG, "PickerActivity.onCreate"); //$NON-NLS-1$
+        }
+
+        // Register the broadcast receiver
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(FileManagerSettings.INTENT_THEME_CHANGED);
+        registerReceiver(this.mNotificationReceiver, filter);
+
+        // Set the theme before setContentView
+        Theme theme = ThemeManager.getCurrentTheme(this);
+        theme.setBaseTheme(this, true);
+
+        // Initialize the activity
+        init();
+
+        //Save state
         super.onCreate(state);
         if (checkAllNeedPermissions(REQUIRED_PERMISSIONS)) {
             createContinue();
