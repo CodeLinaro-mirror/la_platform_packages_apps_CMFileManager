@@ -68,6 +68,8 @@ public class IconHolder {
 
     private HandlerThread mWorkerThread;
     private Handler mWorkerHandler;
+    private int mMessageFlag;
+    private Map<String, Integer> mMessageId;
 
     /**
      * This is kind of a hack, we should have a loadable for each MimeType we run into.
@@ -224,7 +226,25 @@ public class IconHolder {
             if (result.result != null) {
                 mAppIcons.put(filePath, result.result);
             }
-            view.setImageDrawable(result.result);
+
+            if (mMessageId.size() > 1) {
+                if (mMessageId.get(result.fso.getName()) == null) {
+                    view.setImageDrawable(result.result);
+                    mMessageFlag = 0;
+                } else {
+                    if (mMessageId.get(result.fso.getName()) == (mMessageFlag - 1)) {
+
+                    } else {
+                        view.setImageDrawable(result.result);
+                        mMessageId.remove(result.fso.getName());
+                    }
+                }
+            } else {
+                view.setImageDrawable(result.result);
+                mMessageId.remove(result.fso.getName());
+                mMessageFlag = 0;
+            }
+
         }
     };
 
@@ -243,6 +263,7 @@ public class IconHolder {
      */
     public IconHolder(Context context, boolean useThumbs) {
         super();
+        this.mMessageId = new HashMap<>();
         this.mContext = context;
         this.mUseThumbs = useThumbs;
         this.mRequests = new WeakHashMap<ImageView, Loadable>();
@@ -317,7 +338,11 @@ public class IconHolder {
         mRequests.put(iconView, loadable);
         iconView.setImageDrawable(defaultIcon);
 
-         mWorkerHandler.obtainMessage(MSG_LOAD, loadable).sendToTarget();
+        mWorkerHandler.obtainMessage(MSG_LOAD, loadable).sendToTarget();
+        if (mMessageId.get(fso.getName()) == null && loadable.load()) {
+            mMessageId.put(fso.getName(), mMessageFlag);
+            mMessageFlag++;
+        }
     }
 
     private class WorkerHandler extends Handler {
