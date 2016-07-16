@@ -37,6 +37,7 @@ import com.cyanogenmod.filemanager.preferences.Preferences;
 import com.cyanogenmod.filemanager.ui.IconHolder;
 import com.cyanogenmod.filemanager.ui.ThemeManager;
 import com.cyanogenmod.filemanager.ui.ThemeManager.Theme;
+import com.cyanogenmod.filemanager.util.ExceptionUtil;
 import com.cyanogenmod.filemanager.util.FileHelper;
 import com.cyanogenmod.filemanager.util.MimeTypeHelper;
 
@@ -379,21 +380,24 @@ public class FileSystemObjectAdapter
      */
     @Override
     public void onClick(View v) {
+        try {
+            //Select or deselect the item
+            int pos = ((Integer)v.getTag()).intValue();
 
-        //Select or deselect the item
-        int pos = ((Integer)v.getTag()).intValue();
+            //Retrieve data holder
+            final FileSystemObject fso = getItem(pos);
 
-        //Retrieve data holder
-        final FileSystemObject fso = getItem(pos);
-
-        //What button was pressed?
-        switch (v.getId()) {
-            case RESOURCE_ITEM_CHECK:
-                //Get the row item view
-                toggleSelection(v, fso);
-                break;
-            default:
-                break;
+            //What button was pressed?
+            switch (v.getId()) {
+                case RESOURCE_ITEM_CHECK:
+                    //Get the row item view
+                    toggleSelection(v, fso);
+                    break;
+                default:
+                    break;
+            }
+        } catch (Throwable ex) {
+            ExceptionUtil.translateException(getContext(), ex);
         }
     }
 
