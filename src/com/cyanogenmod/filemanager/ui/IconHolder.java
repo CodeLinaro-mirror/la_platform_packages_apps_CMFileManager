@@ -33,12 +33,14 @@ import android.os.Looper;
 import android.os.Message;
 import android.widget.ImageView;
 
+import com.bumptech.glide.Glide;
 import com.cyanogenmod.filemanager.model.FileSystemObject;
 import com.cyanogenmod.filemanager.ui.ThemeManager.Theme;
 import com.cyanogenmod.filemanager.util.FileHelper;
 import com.cyanogenmod.filemanager.util.MediaHelper;
 import com.cyanogenmod.filemanager.util.MimeTypeHelper.KnownMimeTypeResolver;
 
+import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -110,10 +112,6 @@ public class IconHolder {
 
             if (KnownMimeTypeResolver.isAndroidApp(mContext, fso)) {
                 return getAppDrawable(fso);
-            } else if (KnownMimeTypeResolver.isImage(mContext, fso)) {
-                return getImageDrawable(filePath);
-            } else if (KnownMimeTypeResolver.isVideo(mContext, fso)) {
-                return getVideoDrawable(filePath);
             } else if (FileHelper.isDirectory(fso)) {
                 Map<String, Long> albums = getAlbums(mContext);
                 if (albums.containsKey(filePath)) {
@@ -317,7 +315,13 @@ public class IconHolder {
         mRequests.put(iconView, loadable);
         iconView.setImageDrawable(defaultIcon);
 
-        mWorkerHandler.obtainMessage(MSG_LOAD, loadable).sendToTarget();
+        if (KnownMimeTypeResolver.isVideo(mContext, fso) ||
+                KnownMimeTypeResolver.isImage(mContext, fso)) {
+            Glide.with(mContext).load(new File(fso.getFullPath()))
+                    .placeholder(defaultIcon).into(iconView);
+        } else {
+            mWorkerHandler.obtainMessage(MSG_LOAD, loadable).sendToTarget();
+        }
     }
 
     private class WorkerHandler extends Handler {
