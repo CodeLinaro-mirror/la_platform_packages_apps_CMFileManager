@@ -478,6 +478,9 @@ public class NavigationActivity extends Activity
 
     private int mOrientation;
 
+    private static final String SECURETAG = "secure";
+    private FileSystemObject fsoLastValid = null;
+
     /**
      * @hide
      */
@@ -1081,9 +1084,20 @@ public class NavigationActivity extends Activity
                         getResources().getBoolean(R.bool.cmcc_show_easy_mode);
 
                 // try to navigate to the bookmark path
+                FileSystemObject fso = null;
                 try {
-                    FileSystemObject fso = CommandHelper.getFileInfo(
-                            getApplicationContext(), bookmark.mPath, null);
+                    if (bookmark.mPath.contains(SECURETAG)) {
+                        if (fsoLastValid == null) {
+                            fsoLastValid = CommandHelper.getFileInfo(
+                                    getApplicationContext(), bookmark.mPath, null);
+                        }
+                    } else {
+                        fso = CommandHelper.getFileInfo(
+                                getApplicationContext(), bookmark.mPath, null);
+                    }
+                    if (bookmark.mPath.contains(SECURETAG)){
+                        fso = fsoLastValid;
+                    }
                     if (fso != null) {
                         if (showEasyMode) {
                             performShowEasyMode();
