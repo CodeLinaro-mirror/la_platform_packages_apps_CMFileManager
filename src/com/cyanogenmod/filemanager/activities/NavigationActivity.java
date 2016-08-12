@@ -498,9 +498,6 @@ public class NavigationActivity extends Activity
      */
     @Override
     protected void onCreate(Bundle state) {
-        if (RequestPermissionsActivity.startPermissionActivity(this)) {
-            finish();
-        }
         if (DEBUG) {
             Log.d(TAG, "NavigationActivity.onCreate"); //$NON-NLS-1$
         }
@@ -733,6 +730,17 @@ public class NavigationActivity extends Activity
 
         //All destroy. Continue
         super.onDestroy();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (DEBUG) {
+            Log.d(TAG, "NavigationActivity.onResume");
+        }
+        if (RequestPermissionsActivity.startPermissionActivity(this)) {
+            finish();
+        }
     }
 
     /**
