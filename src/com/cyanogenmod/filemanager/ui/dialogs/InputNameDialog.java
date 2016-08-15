@@ -73,6 +73,9 @@ public class InputNameDialog
      */
     boolean mCancelled;
 
+    private int mStart;
+    private int mEnd;
+
     /**
      * Constructor of <code>InputNameDialog</code>.
      *
@@ -245,6 +248,19 @@ public class InputNameDialog
      */
     @Override
     public void afterTextChanged(Editable s) {
+        mStart = mEditText.getSelectionStart();
+        mEnd = mEditText.getSelectionEnd();
+        mEditText.removeTextChangedListener(this);
+        if (!TextUtils.isEmpty(mEditText.getText())) {
+            while (calculateLength(s.toString()) > FILENAME_CHAR_LIMIT) {
+                s.delete(mStart - 1, mEnd);
+                mStart--;
+                mEnd--;
+            }
+        }
+        mEditText.setText(s);
+        mEditText.setSelection(mStart);
+        mEditText.addTextChangedListener(this);
         String name = s.toString().trim();
         checkName(name);
     }
@@ -265,7 +281,7 @@ public class InputNameDialog
         }
 
         // Too long
-        if (name.length() >= FILENAME_CHAR_LIMIT) {
+        if (name.getBytes().length >= FILENAME_CHAR_LIMIT) {
             setMsg(InputNameDialog.this.mContext.getString(
                     R.string.input_name_dialog_message_invalid_name_length), true);
             return;
@@ -306,6 +322,20 @@ public class InputNameDialog
         //Valid name
         setMsg(null, true);
 
+    }
+
+    private int calculateLength(String s) {
+        char[] ch = s.toCharArray();
+        int varLength = 0;
+        for (int i = 0; i < ch.length; i++) {
+            if ((ch[i] >= 0x2E80 && ch[i] <= 0xFE4F) || (ch[i] >= 0xA13F && ch[i] <= 0xAA40)
+                    || ch[i] >= 0x80) {
+                varLength = varLength + 3;
+            } else {
+                varLength++;
+            }
+        }
+        return varLength;
     }
 
     /**
