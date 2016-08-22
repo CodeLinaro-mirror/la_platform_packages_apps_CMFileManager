@@ -1105,17 +1105,16 @@ public class EditorActivity extends Activity implements TextWatcher {
             // Check that the file exists (the real file, not the symlink)
             try {
                 this.mFso = CommandHelper.getFileInfo(this, path, true, null);
-                if (this.mFso == null) {
+                if (this.mFso != null) {
+                    // Check that we can handle the length of the file (by device)
+                    if (this.mMaxFileSize < this.mFso.getSize()) {
+                        DialogHelper.showToast(
+                                this, R.string.editor_file_exceed_size_msg, Toast.LENGTH_SHORT);
+                        return;
+                    }
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Failed to get file reference", e); //$NON-NLS-1$
-            }
-
-            // Check that we can handle the length of the file (by device)
-            if (this.mMaxFileSize < this.mFso.getSize()) {
-                DialogHelper.showToast(
-                        this, R.string.editor_file_exceed_size_msg, Toast.LENGTH_SHORT);
-                return;
             }
 
             // Get the syntax highlight processor
