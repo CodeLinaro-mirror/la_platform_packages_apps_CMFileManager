@@ -25,9 +25,9 @@
   <com.cyanogenmod.filemanager.ui.widgets.FixedSizeImageView
     android:id="@+id/search_item_icon"
     android:layout_width="@dimen/default_row_height"
-    android:layout_height="@dimen/default_row_height"
+    android:layout_height="@dimen/image_row_height"
     android:layout_alignParentStart="true"
-    android:layout_gravity="center_vertical"
+    android:layout_centerVertical="true"
     android:scaleType="centerCrop"
     android:contentDescription="@null"
     android:src="@null" />
