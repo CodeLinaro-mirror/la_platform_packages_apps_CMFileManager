@@ -33,6 +33,9 @@
 
     <!-- The default row height -->
     <dimen name="default_row_height">56dp</dimen>
+
+    <!-- The image row height -->
+    <dimen name="image_row_height">56dp</dimen>
     <!-- An small row height -->
     <dimen name="small_row_height">40dp</dimen>
     <!-- An smallest row height -->
