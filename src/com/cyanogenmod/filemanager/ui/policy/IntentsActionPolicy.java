@@ -423,6 +423,8 @@ public final class IntentsActionPolicy extends ActionsPolicy {
         // If there are only one activity (app or internal editor), then use it
         if (!choose && info.size() == 1) {
             ResolveInfo ri = info.get(0);
+            if (ri == null)
+                return;
             tmpIntent = getIntentFromResolveInfo(ri, intent);
             if (tmpIntent != null) {
                 ctx.startActivity(tmpIntent);
