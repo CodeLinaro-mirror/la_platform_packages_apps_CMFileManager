@@ -715,6 +715,8 @@ public class NavigationActivity extends Activity
         super.onConfigurationChanged(newConfig);
         onLayoutChanged();
         mDrawerToggle.onConfigurationChanged(newConfig);
+        if (IntentsActionPolicy.mDialog.isShowing())
+            IntentsActionPolicy.mDialog.refresh();
     }
 
     /**
