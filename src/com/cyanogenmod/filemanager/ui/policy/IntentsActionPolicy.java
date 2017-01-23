@@ -112,6 +112,8 @@ public final class IntentsActionPolicy extends ActionsPolicy {
      */
     public static SendSelectionTask sendTask = null;
 
+    public static AssociationsDialog mDialog;
+
     /**
      * Method that opens a {@link FileSystemObject} with the default registered application
      * by the system, or ask the user for select a registered application.
@@ -423,6 +425,8 @@ public final class IntentsActionPolicy extends ActionsPolicy {
         // If there are only one activity (app or internal editor), then use it
         if (!choose && info.size() == 1) {
             ResolveInfo ri = info.get(0);
+            if (ri == null)
+                return;
             tmpIntent = getIntentFromResolveInfo(ri, intent);
             if (tmpIntent != null) {
                 ctx.startActivity(tmpIntent);
@@ -435,7 +439,7 @@ public final class IntentsActionPolicy extends ActionsPolicy {
 
         // If we have multiples apps and there is not a preferred application then show
         // open with dialog
-        AssociationsDialog dialog =
+        mDialog =
                 new AssociationsDialog(
                         ctx,
                         icon,
@@ -447,7 +451,7 @@ public final class IntentsActionPolicy extends ActionsPolicy {
                         allowPreferred,
                         onCancelListener,
                         onDismissListener);
-        dialog.show();
+        mDialog.show();
     }
 
     /**
