@@ -162,10 +162,12 @@ public class SearchActivity extends Activity
                                         SETTINGS_SORT_SEARCH_RESULTS_MODE.getId()) == 0)) {
 
                             // Recreate the adapter
-                            int pos = SearchActivity.
+                            if (mAdapter != null) {
+                                int pos = SearchActivity.
                                         this.mSearchListView.getFirstVisiblePosition();
-                            mAdapter.notifyDataSetChanged();
-                            SearchActivity.this.mSearchListView.setSelection(pos);
+                                mAdapter.notifyDataSetChanged();
+                                SearchActivity.this.mSearchListView.setSelection(pos);
+                            }
                             return;
                         }
                     }
@@ -784,12 +786,14 @@ public class SearchActivity extends Activity
                     Html.fromHtml(getString(R.string.search_terms, query.getTerms())));
         } else {
             ArrayList<String> localizedNames = new ArrayList<String>(mMimeTypeCategories.size());
-            for (MimeTypeCategory category : mMimeTypeCategories) {
-                localizedNames
-                        .add(NavigationActivity.MIME_TYPE_LOCALIZED_NAMES[category.ordinal()]);
+            if (localizedNames != null) {
+                for (MimeTypeCategory category : mMimeTypeCategories) {
+                    localizedNames
+                            .add(NavigationActivity.MIME_TYPE_LOCALIZED_NAMES[category.ordinal()]);
+                }
+                this.mSearchTerms.setText(
+                         Html.fromHtml(getString(R.string.search_terms, localizedNames)));
             }
-             this.mSearchTerms.setText(
-                     Html.fromHtml(getString(R.string.search_terms, localizedNames)));
         }
 
         //Now, do the search in background
